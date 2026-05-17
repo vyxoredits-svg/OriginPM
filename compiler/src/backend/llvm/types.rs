@@ -29,16 +29,16 @@ impl LlvmType {
     /// Lowers an OriginPM TypeSignature AST node directly into an LlvmType.
     pub fn from_signature(sig: &TypeSignature) -> Self {
         match sig {
-            TypeSignature::Primitive(name) => match name.as_str() {
+            TypeSignature::Named { name } => match name.as_str() {
                 "Int" => Self::I64,
                 "Float" => Self::Double,
                 "Bool" => Self::I1,
                 "Char" => Self::I8,
                 "String" => Self::Ptr,
                 _ => Self::Ptr, // Custom ADTs lower to pointers
-            }
-            TypeSignature::Array(_) => Self::Ptr,
-            TypeSignature::Generic(_, _) => Self::Ptr,
+            },
+            TypeSignature::Generic { name: _, args: _ } => Self::Ptr,
+            TypeSignature::Reference { is_mutable: _, inner: _ } => Self::Ptr,
         }
     }
 }

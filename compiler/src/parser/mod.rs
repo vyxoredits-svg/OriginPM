@@ -1,4 +1,4 @@
-use crate::common::{Position, Span};
+use crate::common::Span;
 use crate::lexer::{Token, TokenType};
 use crate::ast::*;
 use crate::diagnostics::DiagnosticsCollector;
@@ -425,7 +425,7 @@ impl Parser {
 
     // --- Statements Parsing ---
 
-    fn parse_statement(&mut self) -> Result<Statement, ()> {
+    pub fn parse_statement(&mut self) -> Result<Statement, ()> {
         let start_tok = self.peek().clone();
 
         let stmt = match start_tok.token_type {
@@ -687,7 +687,7 @@ impl Parser {
 
     // --- Expressions Parsing (Precedence Climbing / Pratt) ---
 
-    fn parse_expression(&mut self) -> Result<Expression, ()> {
+    pub fn parse_expression(&mut self) -> Result<Expression, ()> {
         self.parse_expression_with_precedence(Precedence::None)
     }
 

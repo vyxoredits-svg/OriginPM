@@ -33,24 +33,23 @@ impl Evaluator {
         }
         
         // Execute main entry point if present
-        if let Some(main_sym) = self.environment.borrow().get("main") {
-            if let Value::Function(func) = main_sym {
-                let call_env = Rc::new(RefCell::new(Environment::with_parent(func.closure.clone())));
-                let prev_env = self.environment.clone();
-                self.environment = call_env;
-                
-                let mut ret_val = Value::None;
-                for stmt in &func.body {
-                    let (_, flow) = self.evaluate_statement(stmt)?;
-                    if let ControlFlow::Return(val) = flow {
-                        ret_val = val;
-                        break;
-                    }
+        let main_sym = self.environment.borrow().get("main");
+        if let Some(Value::Function(func)) = main_sym {
+            let call_env = Rc::new(RefCell::new(Environment::with_parent(func.closure.clone())));
+            let prev_env = self.environment.clone();
+            self.environment = call_env;
+            
+            let mut ret_val = Value::None;
+            for stmt in &func.body {
+                let (_, flow) = self.evaluate_statement(stmt)?;
+                if let ControlFlow::Return(val) = flow {
+                    ret_val = val;
+                    break;
                 }
-                
-                self.environment = prev_env;
-                return Ok(ret_val);
             }
+            
+            self.environment = prev_env;
+            return Ok(ret_val);
         }
 
         Ok(Value::None)
@@ -78,7 +77,7 @@ impl Evaluator {
                         func: move |args, _span| {
                             let boxed_args = args.clone();
                             // If args list has items, wrap them in Option/Result tags or simple boxed Array
-                            Ok(Value::Result(Box::new(ResultValue::Ok(Box::new(Value::Array(boxed_args))))))
+                            Ok(Value::Result(ResultValue::Ok(Box::new(Value::Array(boxed_args)))))
                         }
                     };
                     self.environment.borrow_mut().define(var_name, variant_constructor, false);

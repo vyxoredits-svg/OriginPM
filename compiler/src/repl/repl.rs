@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::cell::RefCell;
 use crate::lexer::Lexer;
 use crate::parser::Parser;
-use crate::interpreter::{Environment, Evaluator, Value, register_builtins};
+use crate::interpreter::{Environment, Evaluator, register_builtins};
 use crate::diagnostics::DiagnosticsCollector;
 use crate::repl::history::ReplHistory;
 use crate::repl::commands::{handle_repl_command, CommandResult};

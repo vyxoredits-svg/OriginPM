@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use std::cell::RefCell;
 use std::fs;
-use crate::interpreter::{Environment, Evaluator, Value};
+use crate::interpreter::{Environment, Evaluator};
 use crate::lexer::Lexer;
 use crate::parser::Parser;
 use crate::diagnostics::DiagnosticsCollector;

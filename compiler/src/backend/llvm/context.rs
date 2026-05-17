@@ -42,8 +42,8 @@ impl LlvmContext {
     }
 
     /// Resolves the pointer register of a previously bound local variable.
-    pub fn lookup_variable(&self, name: &str) -> Option<&(String, String)> {
-        self.variables.get(name)
+    pub fn lookup_variable(&self, name: &str) -> Option<(String, String)> {
+        self.variables.get(name).cloned()
     }
 
     /// Wipes all local variables to prevent namespace bleeding across function boundaries.

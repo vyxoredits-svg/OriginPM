@@ -1,5 +1,5 @@
 use crate::ast::Statement;
-use crate::backend::llvm::{LlvmContext, LlvmBuilder, LlvmType};
+use crate::backend::llvm::{LlvmContext, LlvmBuilder};
 use crate::backend::lowering::expressions::lower_expression;
 
 /// Lowers standard AST statements (bindings, assignments, and returns) to LLVM IR.
@@ -33,10 +33,10 @@ pub fn lower_statement(
             let ty_str = ty.to_string();
 
             if let Some((ptr_reg, bound_ty)) = context.lookup_variable(&var_name) {
-                if bound_ty != &ty_str {
+                if bound_ty != ty_str {
                     return Err(format!("Type mismatch in variable assignment to '{}' (expected {}, found {}).", var_name, bound_ty, ty_str));
                 }
-                builder.store(&val, ptr_reg, &ty_str);
+                builder.store(&val, &ptr_reg, &ty_str);
                 Ok(())
             } else {
                 Err(format!("Undeclared variable '{}' in assignment during backend lowering.", var_name))

@@ -33,7 +33,7 @@ pub fn lower_expression(
         Expression::Identifier { ref name, .. } => {
             if let Some((pointer_reg, ty_str)) = context.lookup_variable(name) {
                 let load_reg = context.next_reg();
-                builder.load(&load_reg, pointer_reg, ty_str);
+                builder.load(&load_reg, &pointer_reg, &ty_str);
                 
                 // Parse target type from string
                 let ty = match ty_str.as_str() {

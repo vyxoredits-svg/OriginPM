@@ -1,4 +1,3 @@
-use crate::common::Span;
 use crate::diagnostics::{Diagnostic, DiagnosticSeverity, DiagnosticLocation};
 
 /// Formats a backend lowering error into a standard compiler diagnostic telemetry object.
