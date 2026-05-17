@@ -1,0 +1,24 @@
+# Recursive Fibonacci calculation to validate LLVM stack frame lowering.
+module Examples.Backend.Recursion
+
+# Computes Fibonacci value recursively.
+#
+# # Parameters
+# - n: The index in the sequence.
+#
+# # Returns
+# - The Fibonacci number at index n.
+pub function fibonacci(n: Int) -> Int:
+    if n <= 0:
+        return 0
+    if n == 1:
+        return 1
+
+    let a = fibonacci(n: n - 1)
+    let b = fibonacci(n: n - 2)
+    return a + b
+
+# Main entry point.
+pub function main() -> Int:
+    let result = fibonacci(n: 10) # Expected: 55
+    return result

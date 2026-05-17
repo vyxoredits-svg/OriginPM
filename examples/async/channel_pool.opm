@@ -1,0 +1,95 @@
+# A bounded thread-fiber channel pool.
+#
+# This module demonstrates:
+# 1. Bounded queue channels.
+# 2. Worker fiber pools.
+# 3. Task distribution patterns.
+# 4. Result telemetry logging.
+
+module Examples.Async.ChannelPool
+
+import Std.Io
+import Std.Diagnostics:
+    version: "1.0.0"
+    capabilities: [system_time, thread_sleep]
+
+# Represents a processing task payload.
+type JobTask:
+    Calculate(id: Int, value: Int)
+    Process(id: Int, payload: String)
+    Shutdown
+
+# Represents a worker response payload.
+type TaskResult:
+    Success(jobId: Int, durationSecs: Float)
+    Failed(jobId: Int, error: String)
+
+# Simulates worker loops processing tasks from a shared channel.
+#
+# # Parameters
+# - workerId: Thread identifier value.
+# - taskChan: Bounded queue receiving tasks.
+# - resultChan: Channel to send processed result summaries.
+async function worker(workerId: Int, taskChan: Channel[JobTask], resultChan: Channel[TaskResult]):
+    Io.Console.printLine("Worker fiber " + string(workerId) + " initialized.")
+    
+    while True:
+        let task = await taskChan.receive()
+        
+        match task:
+            Calculate(id, val):
+                let startTime = Diagnostics.currentTimeSeconds()
+                # Simulate workload CPU yield
+                await Diagnostics.sleep(milliseconds: 50)
+                let elapsed = Diagnostics.currentTimeSeconds() - startTime
+                
+                let answer = val * val
+                await resultChan.send(TaskResult.Success(jobId: id, durationSecs: elapsed))
+            Process(id, payload):
+                let startTime = Diagnostics.currentTimeSeconds()
+                await Diagnostics.sleep(milliseconds: 100)
+                let elapsed = Diagnostics.currentTimeSeconds() - startTime
+                
+                if len(payload) == 0:
+                    await resultChan.send(TaskResult.Failed(jobId: id, error: "Empty payload"))
+                else:
+                    await resultChan.send(TaskResult.Success(jobId: id, durationSecs: elapsed))
+            Shutdown:
+                Io.Console.printLine("Worker fiber " + string(workerId) + " shutting down.")
+                break
+
+# Spawns worker fiber pools and dispatches calculations.
+#
+# # Parameters
+# - workerCount: Total concurrent fibers to spawn.
+# - jobCount: Size of workload array.
+pub async function dispatchWorkload(workerCount: Int, jobCount: Int) -> List[TaskResult]:
+    let taskChan = Channel[JobTask](capacity: 100)
+    let resultChan = Channel[TaskResult](capacity: 100)
+    let mut resultsList = []
+
+    # 1. Spawn Worker Fiber Pools
+    for i in [1 .. workerCount]:
+        spawn worker(workerId: i, taskChan: taskChan, resultChan: resultChan)
+
+    # 2. Dispatch tasks to queue
+    for j in [1 .. jobCount]:
+        let job = JobTask.Calculate(id: j, value: j * 10)
+        await taskChan.send(job)
+
+    # 3. Gather completed outcomes
+    for r in [1 .. jobCount]:
+        let res = await resultChan.receive()
+        resultsList.append(res)
+        
+        match res:
+            Success(id, duration):
+                Io.Console.printLine("Job " + string(id) + " complete in " + string(duration) + "s.")
+            Failed(id, err):
+                Io.Console.printLine("Job " + string(id) + " failed: " + err)
+
+    # 4. Gracefully terminate worker pools
+    for i in [1 .. workerCount]:
+        await taskChan.send(JobTask.Shutdown)
+
+    return resultsList

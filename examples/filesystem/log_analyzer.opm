@@ -1,0 +1,84 @@
+# A chunked text log file analyzer.
+#
+# This module demonstrates:
+# 1. Chunked file stream reads.
+# 2. String buffer splitting and line extraction.
+# 3. Structural dictionary counts.
+# 4. Result diagnostics mapping.
+
+module Examples.Filesystem.LogAnalyzer
+
+import Std.Io:
+    version: "1.0.0"
+    capabilities: [file_read, file_write]
+
+# Represents parsed log line contents.
+type LogEntry:
+    Parsed(severity: String, message: String)
+    Malformed(line: String)
+
+# Resolves a single line of log into a structured LogEntry.
+#
+# # Parameters
+# - line: Raw text line string.
+#
+# # Returns
+# - The structured LogEntry representation.
+pub function parseLogLine(line: String) -> LogEntry:
+    if not line.contains(" - "):
+        return LogEntry.Malformed(line: line)
+
+    let parts = line.split(" - ")
+    if len(parts) < 2:
+        return LogEntry.Malformed(line: line)
+
+    let severity = parts[0].trim()
+    let message = parts[1].trim()
+
+    return LogEntry.Parsed(severity: severity, message: message)
+
+# Performs incremental analyzer passes over a file path.
+#
+# # Parameters
+# - path: Absolute filesystem location.
+#
+# # Returns
+# - A count of logged lines matching severity states.
+pub async function analyzeFile(path: String) -> Result[List[Int], String]:
+    let fileRes = await Io.File.openReader(path: path)
+    
+    match fileRes:
+        Ok(reader):
+            let mut infoCount = 0
+            let mut warnCount = 0
+            let mut errorCount = 0
+            let mut malformedCount = 0
+
+            while True:
+                let lineRes = await reader.readLine()
+                match lineRes:
+                    Ok(lineOpt):
+                        match lineOpt:
+                            Some(line):
+                                match parseLogLine(line: line):
+                                    Parsed(severity, msg):
+                                        match severity:
+                                            "INFO":
+                                                infoCount = infoCount + 1
+                                            "WARN":
+                                                warnCount = warnCount + 1
+                                            "ERROR":
+                                                errorCount = errorCount + 1
+                                            _:
+                                                infoCount = infoCount + 1
+                                    Malformed(_):
+                                        malformedCount = malformedCount + 1
+                            None:
+                                break
+                    Err(err):
+                        return Result.Err("Failed to read line: " + string(err))
+
+            reader.close()
+            return Result.Ok([infoCount, warnCount, errorCount, malformedCount])
+        Err(err):
+            return Result.Err("Failed to open file: " + string(err))

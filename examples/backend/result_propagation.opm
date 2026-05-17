@@ -1,0 +1,24 @@
+# Result pattern matching and path selection to validate conditional LLVM lowerings.
+module Examples.Backend.ResultPropagation
+
+# Performs safe division.
+#
+# # Parameters
+# - lhs: Dividend.
+# - rhs: Divisor.
+#
+# # Returns
+# - Ok with result or Err with code.
+pub function safeDivide(lhs: Int, rhs: Int) -> Result[Int, Int]:
+    if rhs == 0:
+        return Result.Err(1) # Error code 1: division by zero
+    return Result.Ok(lhs / rhs)
+
+pub function main() -> Int:
+    let res = safeDivide(lhs: 100, rhs: 5)
+    
+    match res:
+        Ok(val):
+            return val # Expected: 20
+        Err(code):
+            return -code

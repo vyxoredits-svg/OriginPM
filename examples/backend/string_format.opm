@@ -1,0 +1,9 @@
+# String literal alignments and C-FFI passing to validate global allocations.
+module Examples.Backend.StringFormat
+
+# Native print helper.
+declare function printLine(msg: String)
+
+pub function main() -> Int:
+    printLine(msg: "Hello World from OriginPM Native!")
+    return 0

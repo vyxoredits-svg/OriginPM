@@ -1,0 +1,123 @@
+# An asynchronous TCP HTTP request routing proxy.
+#
+# This module demonstrates:
+# 1. Socket listening and client forwarding.
+# 2. Async stream parsing.
+# 3. Dynamic header matching.
+# 4. Explicit capabilities gate checks.
+
+module Examples.Networking.HttpProxy
+
+import Std.Net:
+    version: "1.0.0"
+    capabilities: [socket_listen, socket_connect, socket_write, socket_read]
+
+import Std.Io
+
+# Represents a mapped destination route upstream.
+type ProxyRoute:
+    Target(host: String, port: Int)
+    Invalid(reason: String)
+
+# Scans a raw request buffer string and resolves routes.
+#
+# # Parameters
+# - buffer: String containing client headers.
+#
+# # Returns
+# - A parsed ProxyRoute variant.
+pub function resolveUpstream(buffer: String) -> ProxyRoute:
+    if len(buffer) == 0:
+        return ProxyRoute.Invalid(reason: "Empty request header block.")
+
+    # Parse headers search: simple routing logic
+    if buffer.contains("Host: api.pm.local"):
+        return ProxyRoute.Target(host: "127.0.0.1", port: 8080)
+    
+    if buffer.contains("Host: static.pm.local"):
+        return ProxyRoute.Target(host: "127.0.0.1", port: 9090)
+
+    return ProxyRoute.Target(host: "127.0.0.1", port: 80)
+
+# Handles client stream routing upstream and back (duplex pipe).
+#
+# # Parameters
+# - clientStream: Active client TCP connection.
+# - upstreamStream: Active upstream server TCP connection.
+async function pipeStreams(clientStream: ref TcpStream, upstreamStream: ref TcpStream):
+    # Spawns concurrent background fiber to forward upstream data back to client
+    spawn async function():
+        let mut buffer = [0; 4096]
+        while True:
+            let readRes = await upstreamStream.read(buffer: ref buffer)
+            match readRes:
+                Ok(bytesRead):
+                    if bytesRead == 0:
+                        break
+                    let writeRes = await clientStream.write(buffer: buffer, length: bytesRead)
+                    if writeRes.is_err():
+                        break
+                Err(_):
+                    break
+        clientStream.close()
+        upstreamStream.close()
+
+    # Forward client data upstream in the active fiber
+    let mut buffer = [0; 4096]
+    while True:
+        let readRes = await clientStream.read(buffer: ref buffer)
+        match readRes:
+            Ok(bytesRead):
+                if bytesRead == 0:
+                    break
+                let writeRes = await upstreamStream.write(buffer: buffer, length: bytesRead)
+                if writeRes.is_err():
+                    break
+            Err(_):
+                break
+                
+    clientStream.close()
+    upstreamStream.close()
+
+# Launches the proxy gateway on a local port.
+#
+# # Parameters
+# - port: Port binding integer.
+pub async function startProxy(port: Int) -> Result[None, String]:
+    let listenerRes = await TcpListener.bind(address: "0.0.0.0", port: port)
+    
+    match listenerRes:
+        Ok(listener):
+            Io.Console.printLine("HTTP Proxy Gateway active on port " + string(port))
+            
+            while True:
+                let clientRes = await listener.accept()
+                match clientRes:
+                    Ok(client):
+                        # Spawn background connection dispatcher fiber
+                        spawn async function():
+                            let mut peekBuffer = [0; 1024]
+                            let peekRes = await client.peek(buffer: ref peekBuffer)
+                            match peekRes:
+                                Ok(bytesPeeked):
+                                    let reqStr = string(peekBuffer)
+                                    match resolveUpstream(buffer: reqStr):
+                                        Target(host, portVal):
+                                            let upRes = await TcpStream.connect(address: host, port: portVal)
+                                            match upRes:
+                                                Ok(upstream):
+                                                    await pipeStreams(clientStream: ref client, upstreamStream: ref upstream)
+                                                Err(err):
+                                                    Io.Console.printLine("Failed upstream bind: " + string(err))
+                                                    client.close()
+                                        Invalid(reason):
+                                            Io.Console.printLine("Route rejected: " + reason)
+                                            client.close()
+                                Err(err):
+                                    Io.Console.printLine("Peeking failed: " + string(err))
+                                    client.close()
+                    Err(err):
+                        Io.Console.printLine("Client accept failed: " + string(err))
+            return Result.Ok(None)
+        Err(err):
+            return Result.Err("Failed to bind proxy listener: " + string(err))

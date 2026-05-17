@@ -1,0 +1,104 @@
+# A custom CLI Git status and log formatter.
+#
+# This module demonstrates:
+# 1. Process environment capability declarations.
+# 2. Immutable list matching.
+# 3. Tagged result matches.
+# 4. Standard C-FFI printing.
+
+module Examples.Cli.GitTool
+
+import Std.Process:
+    version: "1.0.0"
+    capabilities: [process_exec, env_read]
+
+import Std.Io
+
+# Represents standard subcommand targets.
+type SubCommand:
+    Status
+    Log(limit: Int)
+    Help
+    Unknown(cmd: String)
+
+# Parses command-line inputs into structured SubCommand variants.
+#
+# # Parameters
+# - args: List of raw terminal argument strings.
+#
+# # Returns
+# - The matched SubCommand structure.
+pub function parseArguments(args: List[String]) -> SubCommand:
+    if len(args) <= 1:
+        return SubCommand.Help
+
+    let command = args[1]
+    
+    match command:
+        "status":
+            return SubCommand.Status
+        "log":
+            if len(args) >= 3:
+                let limitVal = int(args[2])
+                return SubCommand.Log(limit: limitVal)
+            return SubCommand.Log(limit: 10)
+        "help":
+            return SubCommand.Help
+        _:
+            return SubCommand.Unknown(cmd: command)
+
+# Invokes the git CLI process in the environment.
+#
+# # Parameters
+# - cmdArgs: Git subcommand flags.
+#
+# # Returns
+# - A standard Result wrapper containing the process stdout.
+async function invokeGit(cmdArgs: List[String]) -> Result[String, String]:
+    let result = await Process.execute(binary: "git", arguments: cmdArgs)
+    
+    match result:
+        Ok(output):
+            if output.exitCode == 0:
+                return Result.Ok(output.stdout)
+            return Result.Err(output.stderr)
+        Err(err):
+            return Result.Err(string(err))
+
+# Entry point of the CLI tool.
+#
+# # Returns
+# - Standard system exit code.
+pub async function main() -> Int:
+    let rawArgs = Process.args()
+    let command = parseArguments(args: rawArgs)
+    
+    match command:
+        Status:
+            Io.Console.printLine("Checking git repository status...")
+            let gitRes = await invokeGit(cmdArgs: ["status", "--short"])
+            match gitRes:
+                Ok(output):
+                    Io.Console.printLine("\nRepository Status:")
+                    Io.Console.printLine(output)
+                Err(err):
+                    Io.Console.printLine("Failed to retrieve status: " + err)
+        Log(limitVal):
+            Io.Console.printLine("Retrieving last " + string(limitVal) + " git commits...")
+            let gitRes = await invokeGit(cmdArgs: ["log", "-n", string(limitVal), "--oneline"])
+            match gitRes:
+                Ok(output):
+                    Io.Console.printLine("\nCommit Logs:")
+                    Io.Console.printLine(output)
+                Err(err):
+                    Io.Console.printLine("Failed to retrieve logs: " + err)
+        Help:
+            Io.Console.printLine("OriginPM Git CLI Helper")
+            Io.Console.printLine("Usage:")
+            Io.Console.printLine("  git_tool status     Show repository short status")
+            Io.Console.printLine("  git_tool log [n]    Show last n commit logs")
+            Io.Console.printLine("  git_tool help       Show this instructions menu")
+        Unknown(cmdName):
+            Io.Console.printLine("Unknown subcommand command flag '" + cmdName + "'. Type help for instructions.")
+            
+    return 0

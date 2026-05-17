@@ -1,0 +1,81 @@
+# A high-performance concurrent TCP request listener.
+#
+# This module demonstrates:
+# 1. Imports with declared version requirements and system-level capabilities.
+# 2. Asynchronous execution bounds (`async`/`await`).
+# 3. Spawning lightweight concurrent fibers (`spawn`).
+# 4. Message-passing communication using Channels.
+# 5. Tagged union matching for task result checks.
+
+module Examples.HttpServer
+
+import Std.Io
+import Std.Net:
+    version: "1.0.0"
+    capabilities: [socket_listen, socket_connect, socket_write]
+
+# Represents the status of a request dispatch.
+type RequestStatus:
+    Idle
+    Active(connectionId: Int)
+    Closed(connectionId: Int, bytesSent: Int)
+    Failed(connectionId: Int, error: String)
+
+# Cooperatively processes a single incoming TCP socket stream connection.
+#
+# # Parameters
+# - connectionId: Statically unique identifier.
+# - stream: Active TCP network connection reference.
+# - notifier: Channel bound to receive request updates.
+async function handleConnection(connectionId: Int, stream: ref TcpStream, notifier: Channel[RequestStatus]):
+    await notifier.send(RequestStatus.Active(connectionId: connectionId))
+    
+    let response = "HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nHello from ±!"
+    let writeResult = await stream.writeString(response)
+    
+    match writeResult:
+        Ok(bytesWritten):
+            await notifier.send(RequestStatus.Closed(connectionId: connectionId, bytesSent: bytesWritten))
+        Err(err):
+            await notifier.send(RequestStatus.Failed(connectionId: connectionId, error: string(err)))
+            
+    stream.close()
+
+# Launches the high-performance async server.
+#
+# # Parameters
+# - address: Port IP address mapping.
+# - port: Target socket binding port.
+pub async function startServer(address: String, port: Int):
+    let listener = await TcpListener.bind(address: address, port: port)
+    let notifier = Channel[RequestStatus](capacity: 100)
+    let mut connectionCounter = 0
+    
+    # Spawn background notifier logger fiber
+    spawn async function():
+        while True:
+            let status = await notifier.receive()
+            match status:
+                Active(id):
+                    Io.Console.printLine("Connection " + string(id) + " is now active.")
+                Closed(id, bytes):
+                    Io.Console.printLine("Connection " + string(id) + " closed. Sent " + string(bytes) + " bytes.")
+                Failed(id, err):
+                    Io.Console.printLine("Connection " + string(id) + " failed: " + err)
+                Idle:
+                    continue
+                    
+    # Accept loop
+    while True:
+        let acceptResult = await listener.accept()
+        match acceptResult:
+            Ok(stream):
+                connectionCounter = connectionCounter + 1
+                # Spawn a concurrent fiber to handle connection in background
+                spawn handleConnection(
+                    connectionId: connectionCounter,
+                    stream: ref stream,
+                    notifier: notifier
+                )
+            Err(err):
+                Io.Console.printLine("Failed to accept socket stream: " + string(err))

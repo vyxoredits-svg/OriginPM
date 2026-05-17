@@ -1,0 +1,76 @@
+# An AI-Native lexical sentiment analysis engine.
+#
+# This module demonstrates:
+# 1. Custom model tokenization.
+# 2. Vocabulary dictionary lookup matches.
+# 3. Secure hardware capability boundaries.
+# 4. Result telemetry logging.
+
+module Examples.Ai.Sentiment
+
+import Std.Io
+import Std.Diagnostics:
+    version: "1.0.0"
+    capabilities: [system_time]
+
+# Represents calculated sentiment metrics.
+type SentimentScore:
+    Result(score: Float, label: String)
+    Error(reason: String)
+
+# Represents vocab token match flags.
+type TokenWeight:
+    Positive(weight: Float)
+    Negative(weight: Float)
+    Neutral
+
+# Resolves sentiment token weights.
+#
+# # Parameters
+# - token: Normal clean word string.
+#
+# # Returns
+# - The target TokenWeight weight mapping.
+pub function checkVocabulary(token: String) -> TokenWeight:
+    let clean = token.toLowerCase().trim()
+    
+    match clean:
+        "excellent" | "awesome" | "beautiful" | "premium" | "scalable":
+            return TokenWeight.Positive(weight: 1.5)
+        "good" | "clean" | "readable" | "simple":
+            return TokenWeight.Positive(weight: 1.0)
+        "bad" | "bloat" | "complex" | "slow" | "broken":
+            return TokenWeight.Negative(weight: -1.5)
+        "error" | "failing" | "weak" | "poor":
+            return TokenWeight.Negative(weight: -1.0)
+        _:
+            return TokenWeight.Neutral
+
+# Runs a lexical walk matching tokens and aggregates weights.
+#
+# # Parameters
+# - text: Complete prose to evaluate.
+#
+# # Returns
+# - An evaluated SentimentScore result structure.
+pub function analyzeSentiment(text: String) -> SentimentScore:
+    if len(text) == 0:
+        return SentimentScore.Error(reason: "Empty analysis text.")
+
+    let words = text.split(" ")
+    let mut totalScore = 0.0
+    let mut matchCount = 0
+
+    for word in words:
+        match checkVocabulary(token: word):
+            Positive(w):
+                totalScore = totalScore + w
+                matchCount = matchCount + 1
+            Negative(w):
+                totalScore = totalScore + w
+                matchCount = matchCount + 1
+            Neutral:
+                continue
+
+    let label = if totalScore > 0.0: "Positive" else if totalScore < 0.0: "Negative" else: "Neutral"
+    return SentimentScore.Result(score: totalScore, label: label)

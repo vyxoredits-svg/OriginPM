@@ -1,0 +1,19 @@
+# Nested scope variable shadowing to validate LLVM alloca and pointer bindings.
+module Examples.Backend.NestedScopes
+
+pub function main() -> Int:
+    let x = 10
+    
+    # Nested scope 1: shadows variable 'x'
+    if True:
+        let x = 20
+        let y = x + 5
+        
+        # Deeply nested scope 2: shadows variable 'x' again
+        if y > 20:
+            let x = 30
+            let z = x + 10 # Expected z = 40
+            
+    # Parent scope 'x' remains unchanged
+    let result = x + 5 # Expected: 15
+    return result

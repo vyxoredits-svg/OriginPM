@@ -1,0 +1,51 @@
+# Generates and prints the Fibonacci sequence up to a given limit.
+#
+# This module demonstrates:
+# 1. Clean indentation-based visual scoping.
+# 2. Strong static typing with explicit parameter types and return type annotations.
+# 3. Use of standardized Markdown docstrings.
+# 4. Inferred local variable bindings (`let`, `let mut`).
+# 5. Explicit error representation using Option[T].
+
+module Examples.Fibonacci
+
+# Calculates a list of Fibonacci numbers up to a specified maximum value.
+#
+# # Parameters
+# - maxValue: The positive integer limit.
+#
+# # Returns
+# - A list containing the generated sequence.
+#
+# # Raises
+# - InvalidInputError: If maxValue is less than or equal to zero.
+pub function generateFibonacci(maxValue: Int) -> List[Int]:
+    let sequence = [0, 1]
+    
+    if maxValue <= 0:
+        return []
+    
+    while True:
+        # Array index access and basic integer math
+        let nextValue = sequence[-1] + sequence[-2]
+        
+        if nextValue > maxValue:
+            break
+            
+        sequence.append(nextValue)
+        
+    return sequence
+
+# Entry point of the example module.
+#
+# # Returns
+# - A status code indicating success.
+pub function main() -> Int:
+    let limit = 100
+    let fibList = generateFibonacci(maxValue: limit)
+    
+    # Simple iteration loop
+    for value in fibList:
+        Console.printLine("Fibonacci Value: " + string(value))
+        
+    return 0

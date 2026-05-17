@@ -1,0 +1,64 @@
+# A lightweight manual JSON token scanner and parser.
+#
+# This module demonstrates:
+# 1. Byte-by-byte char scanner.
+# 2. Parsing loop arrays and maps.
+# 3. Recursive algebraic representations.
+# 4. Result-based parsing errors.
+
+module Examples.Data.JsonParser
+
+import Std.Io
+
+# Represents standard parsed JSON variants.
+type JsonValue:
+    Null
+    Boolean(val: Bool)
+    Number(val: Float)
+    String(val: String)
+    Array(elements: List[JsonValue])
+    Object(keys: List[String], values: List[JsonValue])
+
+# Reads a simple JSON array block from a string.
+#
+# # Parameters
+# - json: Raw string data.
+# - index: Mut reference offset.
+#
+# # Returns
+# - A parsed JsonValue result wrapper.
+pub function parseJsonArray(json: String, mut index: Int) -> Result[JsonValue, String]:
+    index = index + 1 # consume '['
+    let mut elements = []
+    
+    while index < len(json):
+        # Skip whitespace
+        let mut ch = json[index]
+        while ch == " " or ch == "\n" or ch == "\t" or ch == "\r":
+            index = index + 1
+            ch = json[index]
+
+        if ch == "]":
+            index = index + 1 # consume ']'
+            return Result.Ok(JsonValue.Array(elements: elements))
+
+        # Parse element string literal (simplified token parsing)
+        if ch == "\"":
+            index = index + 1 # consume '"'
+            let mut strVal = ""
+            ch = json[index]
+            while ch != "\"":
+                strVal = strVal + ch
+                index = index + 1
+                ch = json[index]
+            index = index + 1 # consume closing '"'
+            elements.append(JsonValue.String(val: strVal))
+
+        # Skip whitespace and commas
+        index = index + 1
+        ch = json[index]
+        while ch == " " or ch == "," or ch == "\n":
+            index = index + 1
+            ch = json[index]
+
+    return Result.Err("Unterminated JSON array.")

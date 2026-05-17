@@ -1,0 +1,8 @@
+# A simple math example to validate LLVM IR lowering
+module Examples.MathTest
+
+pub function main() -> Int:
+    let x = 10
+    let y = 20
+    let z = x + y * 5
+    return z
